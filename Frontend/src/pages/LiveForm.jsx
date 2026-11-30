@@ -7,6 +7,7 @@ const LiveForm = () => {
   const { formId } = useParams();
   
   const [form, setForm] = useState(null);
+  const [isInactive, setIsInactive] = useState(false);
   const [loading, setLoading] = useState(true);
   
   // This object will hold all the user's answers. 
@@ -22,7 +23,11 @@ const LiveForm = () => {
         const response = await getFormById(formId);
         setForm(response.data);
       } catch (error) {
-        console.error('Error fetching form:', error);
+        if (error.response?.status === 410) {
+          setIsInactive(true);
+        } else {
+          console.error('Error fetching form:', error);
+        }
       } finally {
         setLoading(false);
       }
@@ -59,7 +64,11 @@ const LiveForm = () => {
       setSubmitted(true); // Show the success message
     } catch (error) {
       console.error("Failed to submit:", error);
-      alert("Something went wrong. Please try again.");
+      if (error.response?.status === 410) {
+        setIsInactive(true);
+      } else {
+        alert("Something went wrong. Please try again.");
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -67,6 +76,7 @@ const LiveForm = () => {
 
   // UI STATES: Loading and Success Pages
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50">Loading form...</div>;
+  if (isInactive) return <div className="min-h-screen flex items-center justify-center bg-gray-50 text-gray-600">This form is currently inactive.</div>;
   if (!form) return <div className="min-h-screen flex items-center justify-center bg-gray-50 text-red-500">Form not found.</div>;
   
   if (submitted) {

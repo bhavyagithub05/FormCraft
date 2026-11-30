@@ -1,19 +1,30 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { getForms, deleteForm } from '../services/api';
-import { FileText, ExternalLink, Database, Activity, BarChart3, CheckCircle2,Trash2, Edit3 } from 'lucide-react';
+import { getForms, getDashboardStats, deleteForm, updateForm } from '../services/api';
+import { FileText, ExternalLink, Database, Activity, BarChart3, CheckCircle2, Trash2, Edit3, Search } from 'lucide-react';
 
 
 
 const Dashboard = () => {
   const [forms, setForms] = useState([]);
+  const [averageResponses, setAverageResponses] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [formSearch, setFormSearch] = useState('');
+  const normalizedFormSearch = formSearch.trim().toLowerCase();
+  const filteredForms = forms.filter((form) => {
+    const status = form.isActive === false ? 'inactive' : 'active';
+    return `${form.title || ''} ${status}`.toLowerCase().includes(normalizedFormSearch);
+  });
 
   useEffect(() => {
     const fetchMyForms = async () => {
       try {
-        const response = await getForms();
-        setForms(response.data);
+        const [formsResponse, statsResponse] = await Promise.all([
+          getForms(),
+          getDashboardStats()
+        ]);
+        setForms(formsResponse.data);
+        setAverageResponses(statsResponse.data.averageResponses);
       } catch (error) {
         console.error('Error fetching forms:', error);
       } finally {
@@ -28,11 +39,34 @@ const Dashboard = () => {
       try {
         await deleteForm(id);
         // Remove the deleted form from the UI without refreshing the page
-        setForms(forms.filter(form => form._id !== id));
+        setForms(currentForms => currentForms.filter(form => form._id !== id));
+
+        try {
+          const statsResponse = await getDashboardStats();
+          setAverageResponses(statsResponse.data.averageResponses);
+        } catch (error) {
+          console.error('Error refreshing dashboard stats:', error);
+        }
       } catch (error) {
         console.error("Failed to delete form:", error);
         alert("Failed to delete form.");
       }
+    }
+  };
+
+  const handleToggleActive = async (form) => {
+    const isActive = form.isActive !== false;
+
+    try {
+      const response = await updateForm(form._id, { isActive: !isActive });
+      setForms(currentForms => currentForms.map(currentForm => (
+        currentForm._id === form._id
+          ? { ...currentForm, isActive: response.data.form.isActive }
+          : currentForm
+      )));
+    } catch (error) {
+      console.error('Failed to update form status:', error);
+      alert('Failed to update form status.');
     }
   };
 
@@ -75,8 +109,8 @@ const Dashboard = () => {
               <BarChart3 className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Total Responses</p>
-              <p className="text-2xl font-bold text-gray-800 dark:text-white">142</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Average Responses per Form</p>
+              <p className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? '-' : averageResponses.toFixed(1)}</p>
             </div>
           </div>
 
@@ -86,17 +120,27 @@ const Dashboard = () => {
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">System Status</p>
-              <div className="flex items-center mt-1">
-                <span className="w-2.5 h-2.5 bg-green-500 rounded-full mr-2 animate-pulse"></span>
-                <p className="text-lg font-bold text-gray-800 dark:text-white">Online</p>
-              </div>
+              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Active Forms</p>
+              <p className="text-2xl font-bold text-gray-800 dark:text-white">{loading ? '-' : forms.filter(form => form.isActive !== false).length}</p>
             </div>
           </div>
         </div>
         
         {/* Forms Grid Section Title */}
-        <h2 className="text-xl font-bold text-gray-800 dark:text-white mb-6">Recent Forms</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <h2 className="text-xl font-bold text-gray-800 dark:text-white">Recent Forms</h2>
+          <div className="relative w-full sm:w-72">
+            <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="search"
+              aria-label="Search forms by title or status"
+              placeholder="Search forms..."
+              value={formSearch}
+              onChange={(event) => setFormSearch(event.target.value)}
+              className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-800 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+        </div>
 
         {loading ? (
           <div className="flex flex-col items-center justify-center py-20">
@@ -114,9 +158,13 @@ const Dashboard = () => {
               Get Started →
             </Link>
           </div>
+        ) : filteredForms.length === 0 ? (
+          <div className="bg-white dark:bg-slate-800 p-8 text-center rounded-xl shadow-sm border border-gray-100 dark:border-slate-700">
+            <p className="text-gray-500 dark:text-gray-400">No forms match “{formSearch}”.</p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {forms.map((form) => (
+            {filteredForms.map((form) => (
               <div 
                 key={form._id} 
                 className="bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-gray-200 dark:border-slate-700 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 relative overflow-hidden group"
@@ -141,9 +189,18 @@ const Dashboard = () => {
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400">
-                        Active
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(form)}
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          form.isActive === false
+                            ? 'bg-gray-100 dark:bg-slate-700 text-gray-600 dark:text-gray-300'
+                            : 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-400'
+                        }`}
+                        title={form.isActive === false ? 'Activate form' : 'Deactivate form'}
+                      >
+                        {form.isActive === false ? 'Inactive' : 'Active'}
+                      </button>
                     </div>
                   </div>
                   

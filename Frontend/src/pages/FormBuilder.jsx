@@ -3,7 +3,7 @@ import { arrayMove, SortableContext, verticalListSortingStrategy } from '@dnd-ki
 import SortableField from '../components/builder/SortableField';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { getFormById, createForm, updateForm } from '../services/api';
+import { getFormForEditing, createForm, updateForm } from '../services/api';
 import { useFormBuilder } from '../context/FormContext';
 import { Type, List, CheckSquare, CircleDot, Share2, Check, Mail, Upload, Calendar } from 'lucide-react';
 // import FieldPreview from '../components/builder/FieldPreview';
@@ -54,7 +54,7 @@ const FormBuilder = () => {
     if (formId) {
       const fetchForm = async () => {
         try {
-          const response = await getFormById(formId);
+          const response = await getFormForEditing(formId);
           setFormSchema(response.data); 
         } catch (error) {
           console.error("Failed to fetch form", error);

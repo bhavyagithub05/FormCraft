@@ -1,13 +1,15 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { getFormById, getResponses } from '../services/api';
-import { ArrowLeft, Download, Table as TableIcon } from 'lucide-react';
+import { ArrowLeft, Download, Search, Table as TableIcon } from 'lucide-react';
 
 const FormResponses = () => {
   const { formId } = useParams();
   const [form, setForm] = useState(null);
   const [responses, setResponses] = useState([]);
+  const [searchState, setSearchState] = useState({ formId, query: '' });
   const [loading, setLoading] = useState(true);
+  const searchQuery = searchState.formId === formId ? searchState.query : '';
 
   useEffect(() => {
     const fetchData = async () => {
@@ -27,15 +29,36 @@ const FormResponses = () => {
     fetchData();
   }, [formId]);
 
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const filteredResponses = responses.filter((response) => {
+    if (!normalizedSearch) return true;
+
+    const submittedAt = new Date(response.submittedAt).toLocaleString().toLowerCase();
+    const answerText = Object.values(response.answers || {})
+      .flatMap((answer) => Array.isArray(answer) ? answer : [answer])
+      .map((answer) => (
+        answer && typeof answer === 'object'
+          ? answer.fileName || ''
+          : String(answer ?? '')
+      ))
+      .join(' ')
+      .toLowerCase();
+
+    return submittedAt.includes(normalizedSearch) || answerText.includes(normalizedSearch);
+  });
+
   const downloadCSV = () => {
-    if (!form || responses.length === 0) return;
+    if (!form || filteredResponses.length === 0) return;
 
     const headers = ['Date Submitted', ...form.fields.map(f => f.label)];
-    const rows = responses.map(response => {
+    const rows = filteredResponses.map(response => {
       const date = new Date(response.submittedAt).toLocaleDateString();
       const answers = form.fields.map(field => {
-        const answer = response.answers[field.id] || 'N/A';
-        return `"${answer}"`; 
+        const value = response.answers[field.id];
+        const answer = value && typeof value === 'object'
+          ? value.fileName || 'File'
+          : value || 'N/A';
+        return `"${String(answer).replace(/"/g, '""')}"`;
       });
       return [date, ...answers].join(',');
     });
@@ -64,18 +87,33 @@ const FormResponses = () => {
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-800 dark:text-white">
             Results: {form.title}
           </h1>
-          <p className="text-gray-500 dark:text-gray-400 mt-1">Total Responses: {responses.length}</p>
+          <p className="text-gray-500 dark:text-gray-400 mt-1">
+            Showing {filteredResponses.length} of {responses.length} responses
+          </p>
         </div>
 
-        <button 
-          onClick={downloadCSV}
-          disabled={responses.length === 0}
-          className={`flex items-center justify-center px-5 py-2.5 rounded-lg font-semibold text-white transition-all shadow-sm ${
-            responses.length === 0 ? 'bg-gray-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'
-          } w-full md:w-auto`}
-        >
-          <Download className="w-4 h-4 mr-2" /> Download CSV
-        </button>
+        <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+          <div className="relative w-full sm:w-72">
+            <Search aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+            <input
+              type="search"
+              aria-label="Search responses"
+              placeholder="Search answers, files, or dates..."
+              value={searchQuery}
+              onChange={(event) => setSearchState({ formId, query: event.target.value })}
+              className="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-gray-800 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <button
+            onClick={downloadCSV}
+            disabled={filteredResponses.length === 0}
+            className={`flex items-center justify-center px-5 py-2.5 rounded-lg font-semibold text-white transition-all shadow-sm ${
+              filteredResponses.length === 0 ? 'bg-gray-400 cursor-not-allowed' : 'bg-green-600 hover:bg-green-700'
+            } w-full sm:w-auto`}
+          >
+            <Download className="w-4 h-4 mr-2" /> Download CSV
+          </button>
+        </div>
       </div>
 
       {/* Data Table Section */}
@@ -85,6 +123,10 @@ const FormResponses = () => {
             <TableIcon className="w-16 h-16 text-gray-300 dark:text-slate-600 mb-4" />
             <h3 className="text-lg font-medium text-gray-800 dark:text-white">No responses yet</h3>
             <p className="text-gray-500 dark:text-gray-400">Share your live form link to start collecting data.</p>
+          </div>
+        ) : filteredResponses.length === 0 ? (
+          <div className="p-12 text-center">
+            <p className="text-gray-500 dark:text-gray-400">No responses match “{searchQuery}”.</p>
           </div>
         ) : (
           /* Scrollable Container for Table */
@@ -103,20 +145,29 @@ const FormResponses = () => {
                 </tr>
               </thead>
               <tbody className="bg-white dark:bg-slate-800 divide-y divide-gray-200 dark:divide-slate-700">
-                {responses.map((response) => (
+                {filteredResponses.map((response) => (
                   <tr key={response._id} className="hover:bg-gray-50 dark:hover:bg-slate-700/50 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                       {new Date(response.submittedAt).toLocaleString()}
                     </td>
-                    {form.fields.map((field) => (
-                      <td key={field.id} className="px-6 py-4 text-sm text-gray-800 dark:text-gray-200 whitespace-nowrap">
-                        {response.answers[field.id] ? (
-                          response.answers[field.id]
-                        ) : (
-                          <span className="text-gray-400 dark:text-slate-500 italic text-xs">No Answer</span>
-                        )}
-                      </td>
-                    ))}
+                    {form.fields.map((field) => {
+                      const answer = response.answers[field.id];
+                      const fileUrl = answer && typeof answer === 'object' ? answer.signedUrl : null;
+
+                      return (
+                        <td key={field.id} className="px-6 py-4 text-sm text-gray-800 dark:text-gray-200 whitespace-nowrap">
+                          {fileUrl ? (
+                            <a href={fileUrl} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
+                              {answer.fileName || 'Download file'}
+                            </a>
+                          ) : answer ? (
+                            answer
+                          ) : (
+                            <span className="text-gray-400 dark:text-slate-500 italic text-xs">No Answer</span>
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>

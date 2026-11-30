@@ -20,11 +20,11 @@ const FieldSchema = new mongoose.Schema({
 });
 
 const FormSchema = new mongoose.Schema({
-  // Based on your recent selection at BM Infotrade, ensuring robust data structure
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   title: { type: String, required: true, default: 'Untitled Form' },
   description: { type: String },
   fields: [FieldSchema],
+  isActive: { type: Boolean, default: true },
   createdAt: { type: Date, default: Date.now }
 });
 

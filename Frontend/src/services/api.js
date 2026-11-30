@@ -24,7 +24,9 @@ export const loginUser = (userData) => API.post('/auth/login', userData);
 // FORM API CALLS
 export const createForm = (formData) => API.post('/forms', formData);
 export const getForms = () => API.get('/forms');
+export const getDashboardStats = () => API.get('/forms/dashboard-stats');
 export const getFormById = (id) => API.get(`/forms/${id}`); // Note: Public route for Live Form
+export const getFormForEditing = (id) => API.get(`/forms/manage/${id}`);
 export const updateForm = (id, formData) => API.put(`/forms/${id}`, formData);
 export const deleteForm = (id) => API.delete(`/forms/${id}`);
 
