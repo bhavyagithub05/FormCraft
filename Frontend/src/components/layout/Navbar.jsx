@@ -39,9 +39,10 @@ const Navbar = () => {
   const isAuthPage = hideNavbarPaths.includes(location.pathname);
   const isFormPage = location.pathname.startsWith('/form/');
   const isBuilderPage = location.pathname === '/builder' || location.pathname.startsWith('/builder/');
+  const isResponsesPage = location.pathname.startsWith('/responses/');
 
-  // Do not render Navbar on Auth or Form-filling pages
-  if (isAuthPage || isFormPage) {
+  // The form builder and responses page use their own page-level navigation.
+  if (isAuthPage || isFormPage || isBuilderPage || isResponsesPage) {
     return null;
   }
 

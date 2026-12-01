@@ -52,3 +52,37 @@ body {
 .dark select {
   @apply bg-slate-900! text-white! border-slate-600!;
 }
+
+html.dark,
+html.dark * {
+  scrollbar-color: #64748b #1e293b;
+  scrollbar-width: thin;
+}
+
+html.dark *::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+html.dark *::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+
+html.dark *::-webkit-scrollbar-thumb {
+  background-color: #475569;
+  border: 2px solid #1e293b;
+  border-radius: 9999px;
+}
+
+html.dark *::-webkit-scrollbar-thumb:hover {
+  background-color: #64748b;
+}
+
+html.hide-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html.hide-scrollbar::-webkit-scrollbar {
+  display: none;
+}
