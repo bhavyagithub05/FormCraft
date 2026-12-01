@@ -12,7 +12,21 @@ const authRoutes = require('./routes/authRoutes');
 const app = express();
 
 // Middleware
-app.use(cors({ origin: '*' }));
+const allowedOrigins = [
+  'https://formcraft-mo9m.onrender.com',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
+
+app.use((req, res, next) => {
+  const origin = req.get('Origin');
+  if (origin && !allowedOrigins.includes(origin)) {
+    return res.status(403).json({ message: 'Origin not allowed' });
+  }
+  next();
+});
+
+app.use(cors({ origin: allowedOrigins }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
